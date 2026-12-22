@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:">
+<title>贴图预览 · MC Loom</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e6ebf4;background:#121720;font:14px/1.5 system-ui,sans-serif;color-scheme:dark}main{max-width:1680px;margin:auto;padding:20px}a{color:#a8d9ff}header,.bar,.tools,.pager{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{justify-content:space-between;margin-bottom:4px}h1{font-size:23px;margin:0}nav{display:flex;flex-wrap:wrap;gap:12px}button,input,select,.file{font:inherit;color:inherit;background:#242e40;border:1px solid #43526a;border-radius:7px;padding:6px 9px}button,.file,select{cursor:pointer}button:hover:not(:disabled),.file:hover{background:#33435c}:focus-visible{outline:2px solid #8dd4ff;outline-offset:2px}button:disabled{opacity:.45;cursor:default}.file{position:relative;background:#24537b}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.file:focus-within{outline:2px solid #8dd4ff;outline-offset:2px}.bar{padding:10px;background:#1c2432;border:1px dashed #50617b;border-radius:10px;margin-bottom:12px}.bar.over{outline:2px solid #8dd4ff}.muted{color:#b5c2d6;font-size:13px;overflow-wrap:anywhere}.workspace{display:grid;grid-template-columns:minmax(235px,310px) minmax(0,1fr);gap:12px}.panel{min-width:0;background:#1a2230;border:1px solid #344157;border-radius:12px;padding:12px}.filters{display:flex;gap:5px}.filters input{flex:1;min-width:0}.filters select{max-width:43%}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}.card{min-width:0;padding:4px;text-align:center}.card span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}.card[aria-pressed=true]{border-color:#9ad7ff;background:#284967}.card img,.card i{display:block;width:100%;height:40px;object-fit:contain;image-rendering:pixelated;margin-bottom:4px}.pager{justify-content:space-between}.inspector h2{margin:0;font-size:16px;overflow-wrap:anywhere}.tools{margin:10px 0}.tools input[type=range]{max-width:170px;padding:0;vertical-align:middle}#stage{position:relative;overflow:hidden;height:clamp(300px,65vh,850px);border:1px solid #46536a;border-radius:8px;touch-action:none;cursor:grab;display:grid;place-items:center;user-select:none}.checker,#stage[data-bg=checker]{background:repeating-conic-gradient(#464e5e 0% 25%,#303847 0% 50%) 0 0/16px 16px}#stage[data-bg=light]{background:#f4f5f7}#stage[data-bg=dark]{background:#101319}#stage[data-bg=magenta]{background:#bc2275}#stage.dragging{cursor:grabbing}#surface{position:absolute;left:50%;top:50%;transform-origin:top left}#picture{display:block;width:100%;height:100%;image-rendering:pixelated}#surface.grid::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,#ffffff62 1px,transparent 1px),linear-gradient(to bottom,#ffffff62 1px,transparent 1px);background-size:var(--pixel) var(--pixel)}#empty{padding:8px 12px;border-radius:8px;background:#192333;color:#e6ebf4;z-index:1}#readout{min-height:1.5em;margin-top:6px}#details{margin-top:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}#alert{color:#ffcf8d} [hidden]{display:none!important}
+@media(max-width:740px){main{padding:10px}.workspace{grid-template-columns:1fr}.cards{grid-template-columns:repeat(6,minmax(0,1fr));max-height:205px;overflow:auto}.inspector #stage{height:54vh;min-height:230px}input[type=search]{font-size:16px}}@media(max-width:400px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<style>
+#stage img,#cards img{pointer-events:none;-webkit-user-drag:none}#cards{user-select:none}
+</style>
+<!-- LIBRARY -->
+</head>
+<body class="loom-page"><main>
+<!-- LOOM_NAV -->
+<header><h1>贴图预览</h1></header>
+<div class="bar" id="drop"><label class="file">打开单张图片<input id="pack" type="file" accept=".png,.jpg,.jpeg,.gif,.webp,.bmp"></label><span id="packName" class="muted"></span><span id="alert" role="status"></span></div>
+<div class="workspace">
+<section class="panel" aria-label="贴图浏览">
+<div class="filters"><input id="search" type="search" placeholder="搜索名称或路径" aria-label="搜索名称或路径"><select id="category" aria-label="贴图分类"><option value="">全部分类</option></select></div>
+<div class="cards" id="cards"></div><div class="pager"><button id="prev" type="button" disabled>上一页</button><output id="count" class="muted" aria-live="polite">0 张</output><button id="next" type="button" disabled>下一页</button></div>
+</section>
+<section class="panel inspector" aria-label="贴图检视">
+<h2 id="title">贴图检视</h2><div id="path" class="muted"></div>
+<div class="tools" id="tools" hidden><button id="fit">适应窗口</button><button id="actual">原始大小</button><label>缩放 <input id="zoom" type="range" min="-6" max="5" step=".125" value="0"> <output id="scale"></output></label><label><input id="grid" type="checkbox">像素网格</label><select id="background" aria-label="预览背景"><option value="checker">透明棋盘</option><option value="light">浅色</option><option value="dark">深色</option><option value="magenta">洋红</option></select><button id="download">下载原图</button></div>
+<div id="stage" data-bg="checker" tabindex="0" aria-label="贴图画布。拖动平移，滚轮缩放，键盘方向键平移，加减键缩放，零键适应窗口"><span id="empty">打开资源包或图片开始检视</span><div id="surface" hidden></div></div>
+<div id="readout" class="muted"></div>
+<div id="animation" class="tools" hidden><button id="sheet" aria-pressed="false">查看整张图</button><button id="play">播放</button><input id="frame" type="range" min="0" step="1" aria-label="动画帧"><output id="frameInfo"></output><button id="exportFrame">导出当前帧 PNG</button></div>
+<details id="details" hidden><summary>贴图元数据 (.mcmeta)</summary><pre id="metadata"></pre><div id="guiDemo" class="tools" hidden><label>GUI 缩放宽度 <input id="guiWidth" type="range" min="40" max="480" value="220"></label><label>高度 <input id="guiHeight" type="range" min="30" max="240" value="70"></label><div id="guiPane"></div></div></details>
+</section></div></main>
+<!-- APP -->
+</body></html>

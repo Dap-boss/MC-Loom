@@ -1,0 +1,33 @@
+<section class="card check-panel" id="versionTestPanel" role="tabpanel" aria-labelledby="testTab" hidden>
+    <div class="check-heading"><h2>版本测试</h2><span class="hint" id="vtVerdict"></span></div>
+    <div id="versionTestBody">
+        <div class="check-toolbar">
+            <label for="vtFrom">从</label><select id="vtFrom" aria-label="起始版本"></select>
+            <label for="vtTo">到</label><select id="vtTo" aria-label="结束版本"></select>
+            <button type="button" id="vtRunRange">测试区间</button>
+            <button type="button" id="vtRunAll">全部正式版</button>
+            <button type="button" id="vtClearResult" disabled>清空结果</button>
+        </div>
+        <div class="check-toolbar check-secondary">
+            <label><input type="checkbox" id="vtIgnoreDecl" checked> 忽略包声明的版本范围</label>
+            <span class="hint" id="vtDataNote"></span>
+        </div>
+        <details class="check-custom">
+            <summary>自定义版本</summary>
+            <div class="check-toolbar">
+                <label class="check-file">版本文件夹<input type="file" id="vtFolder" webkitdirectory multiple></label>
+                <label class="check-file">版本 ZIP<input type="file" id="vtZip" accept=".zip" multiple></label>
+                <button type="button" id="vtRunCustom">测试</button>
+            </div>
+        </details>
+        <div id="vtResult"></div>
+    </div>
+</section>
+<section class="card check-panel" id="packInfoPanel" role="tabpanel" aria-labelledby="infoTab" hidden>
+    <div class="check-heading"><h2>版本识别</h2><span class="hint" id="packVersionVerdict"></span></div>
+    <div id="packInfoBody"></div>
+</section>
+<section class="card check-panel" id="packAdvancedPanel" role="tabpanel" aria-labelledby="contentsTab" hidden>
+    <div class="check-heading"><h2>包内容</h2></div>
+    <div id="packAdvancedBody"></div>
+</section>

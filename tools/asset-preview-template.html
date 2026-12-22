@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; font-src blob: data:; connect-src 'none'">
+<title>__TITLE__</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;color:#17273d;background:radial-gradient(at top left,#d7ebff,transparent 65%),#f3f4fb;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1280px;margin:auto}h1{margin:12px 0}nav{display:flex;gap:14px;flex-wrap:wrap}a{color:#205b92}
+section,.upload{padding:10px;background:#ffffffe0;border:1px solid white;border-radius:16px;box-shadow:0 6px 22px #23426716}
+.upload{margin:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.upload.over{outline:2px solid #3386cf}
+.layout{display:grid;grid-template-columns:minmax(225px,310px) minmax(0,1fr);gap:10px}
+input,button,select,textarea{max-width:100%;font:inherit;color:inherit;background:#fff;border:1px solid #a5b5ca;border-radius:8px;padding:6px 9px}
+input[type=search],#entries,textarea{width:100%}#entries{margin-top:8px}#path,pre,.hint{overflow-wrap:anywhere}.hint{color:#465d76;font-size:13px}
+#media img,#media canvas{image-rendering:pixelated;max-width:100%;max-height:65vh;object-fit:contain;background:repeating-conic-gradient(#e3e9f0 0% 25%,#fff 0% 50%) 50%/16px 16px}
+#media audio{width:100%}pre{white-space:pre-wrap;max-height:48vh;overflow:auto;padding:10px;background:#f0f4fa;border-radius:8px}
+#media{display:grid;gap:6px;justify-items:start}#path{font-weight:700}
+#status,#path,#count{margin:4px 0}#count:empty,#path:empty{display:none}.asset-filters{display:flex;gap:5px;align-items:center}.asset-filters input{flex:1;min-width:0}.asset-filters select{max-width:45%}
+@media(max-width:680px){body{padding:12px}.layout{grid-template-columns:1fr}#entries{height:clamp(110px,19vh,155px)}input[type=search]{font-size:16px}}
+</style>
+<!-- LIBRARY -->
+</head>
+<body class="loom-page" data-mode="__MODE__"><main>
+<!-- LOOM_NAV -->
+
+<h1>__TITLE__</h1>
+<div id="drop" hidden><input id="pack" type="file" accept=".zip" hidden><output id="packName" hidden></output></div>
+<div class="layout">
+<section aria-label="文件列表">
+<div class="asset-filters"><input id="search" type="search" placeholder="搜索资源路径" aria-label="搜索资源路径">
+<select id="category" aria-label="资源分类"><option value="">全部分类</option></select></div>
+<select id="entries" size="17" aria-label="资源文件"></select>
+<p class="hint" id="count"></p>
+</section>
+<section aria-label="资源预览">
+<p id="path"></p><p id="status" role="status">导入本地资源包开始预览。</p>
+<div id="media"></div><details id="sourceBox" hidden><summary>查看源文件</summary><pre id="source"></pre></details>
+</section></div>
+</main>
+<!-- APP -->
+</body></html>

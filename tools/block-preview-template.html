@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
+<title>方块预览</title>
+<style>
+:root { color-scheme: light; font: 15px/1.5 system-ui, sans-serif; color: #17273d }
+body { margin: 0; padding: 24px; min-height: 100vh; box-sizing: border-box; background: radial-gradient(ellipse at top left,#cfe8ff,transparent 65%),radial-gradient(ellipse at top right,#e3dbff,transparent 55%),#f1f5fa }
+main { max-width: 1280px; margin: auto; display: grid; grid-template-columns: minmax(210px, 305px) minmax(0,1fr); gap: 10px }
+h1 { grid-column: 1/-1; margin: 0; font-size: 27px; letter-spacing: -.035em }
+.card { min-width: 0; padding: 16px; background: #ffffffac; border: 1px solid white; border-radius: 19px; box-shadow: 0 8px 30px #21395f16; backdrop-filter: blur(16px) }
+.catalog { display: grid; gap: 10px; align-content: start }
+label { display: block; font-weight: 600 }
+input,select,button { font: inherit; color: inherit; border: 1px solid #9aabc67a; padding: 6px 8px; border-radius: 8px; background: #ffffffbc; max-width: 100%; box-sizing: border-box }
+#search,#blocks { width: 100% }
+#blocks { display:grid; grid-template-columns:repeat(auto-fill,minmax(48px,1fr)); gap:4px; max-height:54vh; overflow:auto; padding:4px; scrollbar-gutter:stable }
+#blocks button { display:grid; place-items:center; aspect-ratio:1; padding:2px; min-width:0 }
+#blocks button[aria-pressed="true"] { border-color:#1883e4; background:#cee7ff }
+#blocks img { width:90%; height:90%; object-fit:contain; image-rendering:pixelated; pointer-events:none }
+#blocks button span { font-size:11px; overflow:hidden; max-width:100%; white-space:nowrap }
+.stage { cursor:grab; touch-action:none; user-select:none }
+.stage.dragging { cursor:grabbing }
+.stage img, .stage canvas { pointer-events:none }
+.stage .bubble-overlay { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); }
+.hint { color:#486283;font-size:13px }
+.details { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px }
+.details label { font: 13px/1.4 monospace }
+.details select { display: block; margin-top: 3px }
+.stage { position: relative; min-height: 310px; display: grid; place-items: center; background: #cedaeb70; border: 1px solid white; border-radius: 12px }
+.stage img, .stage canvas { width: min(100%, 448px, 64vh); aspect-ratio: 1; object-fit: contain; image-rendering: auto }
+figcaption { margin-top: 8px; font-size: 14px }
+figure { margin: 7px 0 }
+h2 { overflow-wrap:anywhere; margin: 0 }
+.badge { font-size: 13px;color:#466082 }
+#status { min-height: 1.5em }
+@media(max-width:700px) {
+ body {padding: 12px} main {grid-template-columns:minmax(0,1fr);gap:10px}
+ #blocks {max-height:26vh}
+ .stage {min-height:220px}
+ #search {font-size:16px}
+}
+</style>
+<!-- BLOCK_PREVIEW_DEPS -->
+</head>
+<body class="loom-page">
+<main>
+<!-- LOOM_NAV -->
+<h1>方块预览</h1>
+<section class="card catalog" aria-label="方块目录">
+<input id="search" type="search" aria-label="搜索方块" placeholder="搜索方块名称或 ID" autocomplete="off">
+<div id="blocks" role="group" aria-label="方块图标目录"></div>
+<output id="total" class="badge"></output>
+<input id="pack" type="file" accept=".zip" hidden>
+</section>
+<section class="card" aria-label="方块模型与状态">
+<h2 id="name">加载方块数据…</h2>
+<div id="blockId" class="badge"></div>
+<figure>
+<div class="stage" id="stage" tabindex="0" aria-label="拖动或使用方向键旋转模型"><img id="preview" alt="" hidden><span id="placeholder">正在加载</span></div>
+<figcaption><button type="button" id="resetView">重置视角</button></figcaption>
+</figure>
+<label id="stateLabel">方块状态</label>
+<div class="details" id="properties" aria-labelledby="stateLabel" role="group"></div>
+<p id="status" class="badge" role="status"></p>
+</section>
+</main>
+<script>
+(async () => {
+    const $ = id => document.getElementById(id);
+    const list = $('blocks'), search = $('search'), properties = $('properties');
+    const image = $('preview'), placeholder = $('placeholder'), status = $('status');
+    const vanilla = await JSZip.loadAsync(window.blockPreviewZip, { base64: true });
+    delete window.blockPreviewZip;
+    const names = JSON.parse(await vanilla.file('data/block-preview.json').async('string'));
+    PIXI.settings.SCALE_MODE = PIXI.SCALE_MODES.NEAREST;
+    let custom, model, thumbnailModel, state = {}, currentBlock = 'oak_stairs', ticket = 0, queued = 0;
+    let yaw = 225, pitch = 30, pointer, liveScene, bubbleOverlay, poseFrame = 0, thumbs = [], activeThumbs = 0;
+    const stage = $('stage');
+    const thumbnailCache = new Map();
+    const liquid = id => ['water','lava','bubble_column'].includes(id);
+    const namesCN = {
+        age:'生长阶段', attached:'已连接', attachment:'安装位置', axis:'轴向', berries:'带浆果', bites:'已吃口数',
+        bloom:'开花', bottom:'底部', can_summon:'可召唤', candles:'蜡烛数量', charges:'充能数', conditional:'条件模式',
+        crafting:'合成中', creaking_heart_state:'嘎枝之心状态', delay:'延迟', down:'下方连接', dusted:'刷扫进度',
+        east:'东侧连接', eggs:'蛋的数量', extended:'伸出', eye:'装有末影之眼', face:'附着面', facing:'朝向',
+        flower_amount:'花朵数量', half:'上下半部', hanging:'悬挂', has_bottle_0:'左侧药水瓶', has_bottle_1:'中间药水瓶',
+        has_bottle_2:'右侧药水瓶', hatch:'孵化阶段', hinge:'门轴', honey_level:'蜂蜜量', hydration:'含水量',
+        in_wall:'嵌在墙中', inverted:'反向', layers:'层数', leaves:'叶片大小', level:'液面等级', lit:'点亮',
+        locked:'锁定', map:'装有地图', mode:'模式', moisture:'湿度', north:'北侧连接', ominous:'不祥',
+        open:'打开', orientation:'方向组合', part:'部位', pickles:'海泡菜数量', power:'信号强度', powered:'已充能',
+        rotation:'旋转档位', sculk_sensor_phase:'幽匿感测阶段', segment_amount:'节段数量', shape:'形状', short:'短臂',
+        side_chain:'侧边链条', snowy:'积雪', south:'南侧连接', thickness:'粗细', tilt:'倾斜状态', tip:'尖端',
+        trial_spawner_state:'试炼刷怪笼状态', triggered:'已触发', type:'类型', up:'上方连接', vault_state:'宝库状态',
+        vertical_direction:'垂直方向', waterlogged:'含水', west:'西侧连接', frame:'动画帧', drag:'气泡方向'
+    };
+    for (let i = 0; i < 6; i++) namesCN['slot_' + i + '_occupied'] = '第 ' + (i+1) + ' 格有物品';
+    const valuesCN = {
+        true:'是',false:'否',up:'上',down:'下',north:'北',south:'南',west:'西',east:'东',
+        top:'上半',bottom:'下半',upper:'上部',lower:'下部',left:'左',right:'右',
+        x:'东西轴',y:'竖直轴',z:'南北轴',ceiling:'天花板',floor:'地面',wall:'墙面',double_wall:'双侧墙',single_wall:'单侧墙',
+        head:'头部',foot:'尾部',none:'无',low:'低',side:'侧接',tall:'高',large:'大',small:'小',straight:'直线',
+        inner_left:'左内角',inner_right:'右内角',outer_left:'左外角',outer_right:'右外角',normal:'普通',sticky:'黏性',
+        double:'双层',center:'居中',unconnected:'未连接',awake:'苏醒',dormant:'休眠',uprooted:'失根',
+        accept:'接受',compare:'比较',corner:'角落',data:'数据',fail:'失败',load:'加载',log:'记录',save:'保存',start:'开始',
+        subtract:'减法',active:'激活',cooldown:'冷却',inactive:'未激活',ejecting_reward:'发放奖励',
+        waiting_for_players:'等待玩家',waiting_for_reward_ejection:'等待发放奖励',ejecting:'弹出',unlocking:'解锁',
+        base:'基部',frustum:'过渡',middle:'中段',tip:'尖端',tip_merge:'合并尖端',full:'完全倾斜',partial:'部分倾斜',unstable:'不稳定',
+        ascending_east:'向东上坡',ascending_west:'向西上坡',ascending_north:'向北上坡',ascending_south:'向南上坡'
+    };
+
+    function stateText(id, key, value) {
+        if (key === 'drag') return value === 'true' ? '向下拉' : '向上推';
+        if (key === 'frame') return '第 ' + (Number(value) + 1) + ' 帧';
+        if (key === 'level' && liquid(id)) {
+            const n = Number(value);
+            return n === 0 ? '静止源' : n < 8 ? '流动形态 ' + n : '下落形态 ' + (n - 7);
+        }
+        if (/^\d+$/.test(value)) return value;
+        return valuesCN[value] || value.split('_').map(part => valuesCN[part] || part).join(' · ');
+    }
+    let languages = {};
+    let sources = new Map();
+
+    function file(path) {
+        return custom?.file(path) || vanilla.file(path);
+    }
+
+    async function json(path) {
+        const entry = file(path);
+        return entry ? JSON.parse(await entry.async('string')) : null;
+    }
+
+    async function createTexture(path) {
+        const match = /^(?:([a-z0-9_.-]+):)?\/(.+)$/.exec(path);
+        if (!match) return null;
+        const location = 'assets/' + (match[1] || 'minecraft') + '/textures/' + match[2] + '.png';
+        const entry = file(location);
+        if (!entry) return null;
+        const url = URL.createObjectURL(await entry.async('blob'));
+        const img = new Image();
+        img.src = url;
+        try {
+            await img.decode();
+            const texture = PIXI.Texture.from(img);
+            const metaPath = location + '.mcmeta';
+            const info = await json(metaPath).catch(() => null);
+            if (info?.animation) {
+                const width = info.animation.width || img.width;
+                const height = info.animation.height || width;
+                const frame = info.animation.frames?.[0];
+                const index = typeof frame === 'object' ? frame.index : (frame || 0);
+                const columns = Math.max(1, Math.floor(img.width / width));
+                texture.previewFrame = { x: index % columns * width, y: Math.floor(index / columns) * height, w: width, h: height };
+                texture.animationFrames = Array.isArray(info.animation.frames) && info.animation.frames.length
+                    ? info.animation.frames.map(frame => typeof frame === 'object' ? frame.index : frame)
+                    : Array.from({length: columns * Math.floor(img.height / height)}, (_, i) => i);
+                texture.animationColumns = columns;
+            }
+            return texture;
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+
+    function resetModel() {
+        clearLiveScene();
+        model?.dispose();
+        thumbnailModel?.dispose();
+        thumbnailCache.clear();
+        thumbs = [];
+        for (const texture of sources.values()) texture.then(t => t?.destroy(true)).catch(() => {});
+        const cache = new Map();
+        sources = cache;
+        const settings = {
+            readJson: async path => {
+                try { return await json(path); } catch { return null; }
+            },
+            loadTexture: path => {
+                if (!cache.has(path)) cache.set(path, createTexture(path).catch(() => null));
+                return cache.get(path);
+            },
+            sourceRect: (texture, frame) => {
+                const rect = texture.previewFrame ||
+                    { x: 0, y: 0, w: texture.baseTexture.width, h: texture.baseTexture.height };
+                if (frame === undefined || !texture.animationFrames?.length) return rect;
+                const index = texture.animationFrames[frame % texture.animationFrames.length];
+                const columns = texture.animationColumns;
+                return { ...rect, x: index % columns * rect.w, y: Math.floor(index / columns) * rect.h };
+            }
+        };
+        model = createMinecraftMaterialPreview(settings);
+        thumbnailModel = createMinecraftMaterialPreview(settings);
+    }
+
+    function blockName(id) {
+        return languages['block.minecraft.' + id] || names[id] || id;
+    }
+
+    function setIcon(button, url) {
+        if (!url || !button.isConnected) return;
+        const icon = new Image();
+        icon.alt = '';
+        icon.src = url;
+        button.replaceChildren(icon);
+    }
+
+    function preferredState(definition) {
+        const state = Object.fromEntries([...rules(definition)].map(([key, values]) => [key, [...values][0]]));
+        const variant = Object.keys(definition?.variants || {})[0];
+        if (variant) {
+            for (const term of variant.split(',')) {
+                const [key, value] = term.split('=');
+                if (key && value) state[key] = value.split('|')[0];
+            }
+        }
+        return state;
+    }
+
+    function markWithoutIcon(button) {
+        if (!button.isConnected) return;
+        button.textContent = '◇';
+        button.title += ' · 无可用图标';
+    }
+
+    function runThumbnails() {
+        while (activeThumbs < 2 && thumbs.length) {
+            const button = thumbs.shift();
+            if (!button.isConnected) continue;
+            const slot = button.getBoundingClientRect();
+            const panel = list.getBoundingClientRect();
+            if (slot.bottom < panel.top - 60 || slot.top > panel.bottom + 60) {
+                watchIcons.observe(button);
+                continue;
+            }
+            const id = button.dataset.block;
+            if (thumbnailCache.has(id)) { setIcon(button, thumbnailCache.get(id)); continue; }
+            activeThumbs++;
+            const selectedModel = thumbnailModel;
+            (async () => {
+                const definition = await json('assets/minecraft/blockstates/' + id + '.json');
+                let rendered = await selectedModel.renderBlock(id, preferredState(definition), 225, 30, 48);
+                let textureOnly = false;
+                if (!rendered) {
+                    for (const suffix of ['', '_top', '_side']) {
+                        rendered = await createTexture('/block/' + id + suffix).catch(() => null);
+                        if (!rendered) continue;
+                        textureOnly = true;
+                        break;
+                    }
+                }
+                if (!rendered) { markWithoutIcon(button); return; }
+                try {
+                    if (thumbnailModel !== selectedModel || !button.isConnected) return;
+                    const source = rendered.baseTexture.resource.source;
+                    const icon = document.createElement('canvas');
+                    icon.width = icon.height = 48;
+                    const ctx = icon.getContext('2d');
+                    ctx.imageSmoothingEnabled = false;
+                    const frame = rendered.previewFrame;
+                    if (frame) ctx.drawImage(source, frame.x, frame.y, frame.w, frame.h, 0, 0, 48, 48);
+                    else ctx.drawImage(source, 0, 0, 48, 48);
+                    const data = ctx.getImageData(0, 0, 48, 48).data;
+                    if (!data.some((alpha, i) => i % 4 === 3 && alpha > 0)) { markWithoutIcon(button); return; }
+                    if (textureOnly) button.title += ' · 材质缩略图';
+                    const url = icon.toDataURL();
+                    thumbnailCache.set(id, url);
+                    if (thumbnailCache.size > 512) thumbnailCache.delete(thumbnailCache.keys().next().value);
+                    setIcon(button, url);
+                } finally {
+                    if (textureOnly || rendered.mcLoomGenerated) rendered.destroy(true);
+                }
+            })().catch(() => markWithoutIcon(button)).finally(() => { activeThumbs--; runThumbnails(); });
+        }
+    }
+
+    const watchIcons = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+            if (!isIntersecting) continue;
+            watchIcons.unobserve(target);
+            thumbs.push(target);
+        }
+        runThumbnails();
+    }, { root: list, rootMargin: '60px 0px' });
+
+    function listBlocks() {
+        watchIcons.disconnect();
+        thumbs = [];
+        const query = search.value.trim().toLowerCase();
+        const matches = Object.keys(names).filter(id => id.includes(query) || blockName(id).toLowerCase().includes(query));
+        if (names[query] && matches.includes(query)) {
+            matches.splice(matches.indexOf(query), 1);
+            matches.unshift(query);
+        }
+        const fragment = document.createDocumentFragment();
+        for (const id of matches) {
+            const button = document.createElement('button');
+            const name = blockName(id);
+            button.type = 'button';
+            button.dataset.block = id;
+            button.title = name + ' · ' + id;
+            button.setAttribute('aria-label', button.title);
+            button.setAttribute('aria-pressed', String(id === currentBlock));
+            const label = document.createElement('span');
+            label.textContent = name;
+            button.appendChild(label);
+            button.onclick = () => showBlock(id);
+            fragment.appendChild(button);
+        }
+        list.replaceChildren(fragment);
+        list.scrollTop = 0;
+        for (const [index, button] of Array.from(list.children).entries()) {
+            if (index < 12) thumbs.push(button);
+            else watchIcons.observe(button);
+        }
+        runThumbnails();
+        $('total').value = matches.length + ' / ' + Object.keys(names).length + ' 个方块 · Java 26.4';
+    }
+
+    function rules(definition) {
+        const values = new Map();
+        const collect = rule => {
+            for (const [key, value] of Object.entries(rule || {})) {
+                if (key === 'OR' || key === 'AND') {
+                    if (Array.isArray(value)) value.forEach(collect);
+                } else {
+                    if (!values.has(key)) values.set(key, new Set());
+                    for (const choice of String(value).split('|')) {
+                        if (!choice.startsWith('!')) values.get(key).add(choice);
+                    }
+                }
+            }
+        };
+        for (const variant of Object.keys(definition?.variants || {})) {
+            collect(Object.fromEntries(variant.split(',').filter(Boolean).map(term => term.split('='))));
+        }
+        for (const part of definition?.multipart || []) collect(part.when);
+        for (const set of values.values()) if (set.has('true') || set.has('false')) { set.add('false'); set.add('true'); }
+        return values;
+    }
+
+    async function showBlock(id) {
+        if (!id) return;
+        currentBlock = id;
+        list.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+        list.querySelector('[data-block="' + id + '"]')?.setAttribute('aria-pressed','true');
+        const request = ++ticket;
+        const definition = await json('assets/minecraft/blockstates/' + id + '.json').catch(() => null);
+        if (request !== ticket) return;
+        const defaults = preferredState(definition);
+        state = {};
+        $('name').textContent = blockName(id);
+        $('blockId').textContent = 'minecraft:' + id;
+        properties.replaceChildren();
+        const states = rules(definition);
+        if (liquid(id)) {
+            if (id === 'bubble_column') states.set('drag', new Set(['false', 'true']));
+            else states.set('level', new Set(Array.from({length:16}, (_, i) => String(i))));
+            const key = id === 'lava' ? 'lava' : 'water';
+            const frameCount = id === 'bubble_column' ? 8 : await fluidFrameCount(key);
+            if (request !== ticket) return;
+            states.set('frame', new Set(Array.from({length:frameCount}, (_, i) => String(i))));
+        }
+        for (const [key, values] of states) {
+            const label = document.createElement('label');
+            label.append(namesCN[key] || key);
+            const select = document.createElement('select');
+            select.name = key;
+            select.setAttribute('aria-label', namesCN[key] || key);
+            const choices = [...values].sort((a, b) => a === 'false' ? -1 : b === 'false' ? 1 : a.localeCompare(b, undefined, {numeric:true}));
+            for (const value of choices) select.add(new Option(stateText(id, key, value), value));
+            if (values.has(defaults[key])) select.value = defaults[key];
+            state[key] = select.value;
+            if (choices.length < 2 || (id.endsWith('_door') && key === 'half') || (id.endsWith('_bed') && key === 'part')) continue;
+            select.onchange = () => { state[key] = select.value; schedule(); };
+            label.appendChild(select);
+            properties.appendChild(label);
+        }
+        if (!properties.childElementCount) properties.textContent = '暂无可切换的模型状态。';
+        schedule();
+    }
+
+    async function fluidFrameCount(id) {
+        const path = 'assets/minecraft/textures/block/' + id + '_still.png';
+        const meta = await json(path + '.mcmeta').catch(() => null);
+        if (meta?.animation?.frames?.length) return meta.animation.frames.length;
+        const raw = await file(path)?.async('uint8array');
+        if (!raw || raw.length < 24) return 1;
+        const dimensions = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+        const width = dimensions.getUint32(16);
+        const height = dimensions.getUint32(20);
+        return Math.min(128, Math.max(1, Math.floor(height / width)));
+    }
+
+    let bubbleSprite;
+    async function drawBubbleFrame(context, size, frame, downward) {
+        bubbleSprite ??= (async () => {
+            const entry = vanilla.file('assets/minecraft/textures/particle/bubble.png');
+            if (!entry) return null;
+            const img = new Image();
+            img.src = 'data:image/png;base64,' + await entry.async('base64');
+            await img.decode();
+            return img;
+        })();
+        const bubble = await bubbleSprite;
+        if (!bubble) return;
+        context.imageSmoothingEnabled = false;
+        for (let i = 0; i < 6; i++) {
+            const x = size * (.34 + ((i * 19) % 32) / 100);
+            const y = size * (.22 + ((i * 7 + (downward ? frame : 8 - frame) * 5) % 46) / 100);
+            context.drawImage(bubble, x, y, size*.05, size*.05);
+        }
+    }
+
+    function clearLiveScene(keepCanvas = false) {
+        if (liveScene) {
+            if (!keepCanvas) liveScene.canvas.remove();
+            liveScene.dispose();
+            liveScene = null;
+        }
+        bubbleOverlay?.remove();
+        bubbleOverlay = null;
+    }
+
+    function updateView() {
+        if (poseFrame || !liveScene) return;
+        poseFrame = setTimeout(() => {
+            poseFrame = 0;
+            liveScene?.rotate(yaw, pitch);
+        }, 16);
+    }
+
+    let rendering = false;
+    function schedule() {
+        ticket++;
+        if (queued || rendering) return;
+        queueRender();
+    }
+
+    function queueRender() {
+        placeholder.hidden = true;
+        status.textContent = '正在更新预览…';
+        queued = setTimeout(async () => {
+            queued = 0;
+            rendering = true;
+            const request = ticket;
+            const block = currentBlock;
+            const selected = {...state};
+            let texture;
+            try {
+                texture = await model.renderBlock(block, selected, yaw, pitch, 448, true);
+                if (request !== ticket) return;
+                if (texture?.canvas) {
+                    clearLiveScene(liveScene?.canvas === texture.canvas);
+                    liveScene = texture;
+                    texture = null;
+                    liveScene.canvas.setAttribute('aria-label', blockName(block));
+                    if (!liveScene.canvas.isConnected) stage.appendChild(liveScene.canvas);
+                    image.hidden = true;
+                    liveScene.rotate(yaw, pitch);
+                    if (block === 'bubble_column') {
+                        const overlay = document.createElement('canvas');
+                        overlay.width = overlay.height = 448;
+                        overlay.className = 'bubble-overlay';
+                        await drawBubbleFrame(overlay.getContext('2d'), overlay.width, Number(selected.frame || 0), selected.drag === 'true');
+                        if (request !== ticket) return;
+                        bubbleOverlay = overlay;
+                        stage.appendChild(overlay);
+                    }
+                    status.textContent = custom ? '正在使用已导入的资源包。缺失资源由原版补齐。' : '正在使用本地原版资源。';
+                } else if (texture?.baseTexture?.resource?.source) {
+                    clearLiveScene();
+                    const source = texture.baseTexture.resource.source;
+                    const c = document.createElement('canvas');
+                    c.width = source.width;
+                    c.height = source.height;
+                    const context = c.getContext('2d');
+                    context.drawImage(source, 0, 0);
+                    if (block === 'bubble_column') await drawBubbleFrame(context, c.width, Number(selected.frame || 0), selected.drag === 'true');
+                    if (request !== ticket) return;
+                    image.src = c.toDataURL();
+                    image.alt = blockName(currentBlock);
+                    image.hidden = false;
+                    status.textContent = custom ? '正在使用已导入的资源包。缺失资源由原版补齐。' : '正在使用本地原版资源。';
+                } else {
+                    clearLiveScene();
+                    image.hidden = true;
+                    placeholder.hidden = false;
+                    placeholder.textContent = '此状态没有可绘制的模型';
+                    status.textContent = '空气、技术方块和部分专用渲染器可能没有可预览的几何模型。';
+                }
+            } catch (error) {
+                if (request === ticket) {
+                    clearLiveScene();
+                    image.hidden = true;
+                    placeholder.hidden = false;
+                    placeholder.textContent = '模型加载失败';
+                    status.textContent = error.message;
+                }
+            } finally {
+                if (texture?.canvas) texture.dispose();
+                else if (texture?.mcLoomGenerated) texture.destroy(true);
+                rendering = false;
+                if (request !== ticket && !queued) queueRender();
+            }
+        }, 16);
+    }
+
+    search.addEventListener('input', listBlocks);
+    function rotate(dx, dy) {
+        yaw = (yaw + dx + 3600) % 360;
+        pitch = (pitch + dy + 3600) % 360;
+        updateView();
+    }
+    stage.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || pointer) return;
+        pointer = {id:event.pointerId, x:event.clientX, y:event.clientY};
+        stage.setPointerCapture(event.pointerId);
+        stage.classList.add('dragging');
+    });
+    stage.addEventListener('pointermove', event => {
+        if (pointer?.id !== event.pointerId) return;
+        rotate((event.clientX-pointer.x)*.65, (event.clientY-pointer.y)*.65);
+        pointer.x = event.clientX;
+        pointer.y = event.clientY;
+    });
+    const endDrag = event => {
+        if (pointer?.id !== event.pointerId) return;
+        pointer = null;
+        stage.classList.remove('dragging');
+    };
+    for (const name of ['pointerup','pointercancel','lostpointercapture']) stage.addEventListener(name,endDrag);
+    stage.addEventListener('keydown', event => {
+        const direction = {ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[event.key];
+        if (!direction) return;
+        event.preventDefault();
+        rotate(...direction);
+    });
+    $('resetView').addEventListener('click', () => { yaw = 225; pitch = 30; updateView(); });
+    $('pack').addEventListener('change', async event => {
+        try {
+            custom = event.target.files.length ? await (window.loomResources ? loomResources.combine(event.target.files) : JSZip.loadAsync(event.target.files[0])) : undefined;
+            languages = await json('assets/minecraft/lang/zh_cn.json').catch(() => ({})) || {};
+            resetModel();
+            listBlocks();
+            showBlock(currentBlock);
+        } catch (error) { status.textContent = '资源包读取失败：' + error.message; }
+    });
+    resetModel();
+    listBlocks();
+    showBlock(currentBlock);
+    window.loomPackReady = true; window.dispatchEvent(new Event('loom-pack-ready'));
+})().catch(error => { document.getElementById('status').textContent = error.message; });
+</script>
+</body>
+</html>

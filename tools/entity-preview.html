@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:">
+<title>实体预览 · MC Loom</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e6ebf4;background:#121720;font:14px/1.5 system-ui,sans-serif;color-scheme:dark}main{max-width:1440px;margin:auto;padding:20px}a{color:#a8d9ff}header,.bar,.tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{justify-content:space-between;margin-bottom:4px}h1{font-size:23px;margin:0}nav{display:flex;flex-wrap:wrap;gap:12px}button,input,select,.file{font:inherit;color:inherit;background:#242e40;border:1px solid #43526a;border-radius:7px;padding:6px 9px}button,select,.file{cursor:pointer}button:hover,.file:hover{background:#33435c}:focus-visible,.file:focus-within{outline:2px solid #8dd4ff;outline-offset:2px}.file{position:relative;background:#24537b}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.bar{padding:10px;background:#1c2432;border:1px dashed #50617b;border-radius:10px;margin-bottom:12px}.bar.over{outline:2px solid #8dd4ff}.muted{color:#b5c2d6;font-size:13px;overflow-wrap:anywhere}.panel{background:#1a2230;border:1px solid #344157;border-radius:12px;padding:12px}.tools{margin:10px 0}#importStatus{color:#ffcf8d}
+#entityViewport{height:clamp(300px,67vh,840px);position:relative;background:#151b26;border:1px solid #46536a;border-radius:8px;overflow:hidden;touch-action:none;cursor:grab}#entityViewport canvas{display:block;width:100%;height:100%}#entityStatus{min-height:1.5em}.entityFilters{display:flex;align-items:center;gap:5px}.entityFilters input{flex:1;min-width:0;width:auto}.entityFilters select{max-width:48%;margin:0}#entityTexture{flex:1}
+body[data-player-skins] .entitySidebar,body[data-player-skins] #entityLayer{display:none}
+body[data-player-skins] .entityLayout{grid-template-columns:minmax(0,1fr)}
+#skinControls[hidden],#entityOxidation[hidden]{display:none}#entityMotion[hidden]{display:none}#importStatus:empty{display:none}#entityTime{max-width:100%}
+.entityLayout{display:grid;grid-template-columns:minmax(205px,270px) minmax(0,1fr);gap:12px;align-items:start}
+.entitySidebar,.entityDetail{min-width:0}.entitySidebar input,.entitySidebar select{width:100%}.entitySidebar .entityFilters select{margin:0}.entityDetail h2{margin:0;font-size:18px;overflow-wrap:anywhere}
+#entityGallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:6px;max-height:clamp(300px,63vh,790px);overflow:auto;padding:4px;margin:8px -4px}
+.entityCard{min-width:0;display:flex;align-items:center;flex-direction:column;gap:5px;padding:6px 3px;text-align:center;font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+.entityCard[aria-pressed=true]{background:#284967;border-color:#9ad7ff}.entityAvatar{display:grid;place-items:center;width:42px;height:42px;color:#a8d9ff;background:#172131;border-radius:7px}
+.entityAvatar canvas{width:38px;height:38px;image-rendering:pixelated}
+@media(max-width:680px){.entityLayout{grid-template-columns:minmax(0,1fr)}#entityGallery{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));max-height:155px}}
+@media(max-width:640px){main{padding:10px}input[type=search]{font-size:16px}}
+</style>
+<!-- LIBRARY -->
+</head>
+<body class="loom-page"><main>
+<!-- LOOM_NAV -->
+<header><h1>实体预览</h1></header>
+<input id="pack" type="file" accept=".zip" hidden><span id="packName" hidden></span><p id="importStatus" role="status"></p>
+<div class="entityLayout">
+<aside class="panel entitySidebar" aria-label="实体列表">
+<div class="entityFilters"><input id="entitySearch" type="search" placeholder="搜索名称或模型 ID" aria-label="搜索名称或模型 ID">
+<select id="entityCategory" aria-label="模型分类"><option value="living">生物</option><option value="block">方块实体</option><option value="other">载具等</option></select></div>
+<div id="entityGallery" role="group" aria-label="模型头像"></div>
+<div id="entityCount" class="muted" aria-live="polite"></div>
+</aside>
+<section id="entities" class="panel entityDetail" aria-label="实体模型">
+<h2 id="entityTitle">实体模型</h2>
+<div id="skinControls" class="tools" hidden>
+<label class="file">导入皮肤 PNG<input type="file" id="skinFile" accept="image/png,.png"></label>
+<select id="skinModel" aria-label="手臂模型"><option value="minecraft:player">宽臂</option><option value="minecraft:player_slim">细臂</option></select>
+<button id="skinClear" type="button" disabled>移除自定义皮肤</button><span id="skinStatus" role="status"></span>
+</div>
+<div class="tools"><select id="entityLayer" aria-label="模型图层"></select><select id="entityOxidation" aria-label="铜氧化阶段" hidden>
+<option value="">未氧化</option><option value="_exposed">斑驳</option><option value="_weathered">锈蚀</option><option value="_oxidized">氧化</option>
+</select><select id="entityTexture" aria-label="实体贴图"></select><button id="entityReset">复位视角</button></div>
+<div id="entityMotion" class="tools" hidden>
+<label for="entityClip">动画</label><select id="entityClip"></select>
+<button id="entityPlay" type="button">播放</button><button id="entityReplay" type="button">重播</button><button id="entityRest" type="button">恢复静止姿势</button>
+<input id="entityTime" type="range" min="0" step="0.01" value="0" aria-label="动画进度">
+</div>
+<div id="entityViewport" tabindex="0" aria-label="实体模型。拖动旋转，滚轮缩放，方向键旋转，加减键缩放"></div>
+<div id="entityStatus" class="muted" role="status">Java 26.1.2 模型库</div>
+</section>
+</div>
+</main>
+<!-- APP -->
+</body></html>
