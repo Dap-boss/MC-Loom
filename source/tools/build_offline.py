@@ -2,13 +2,14 @@
 import base64
 import io
 import re
-from loom_theme import STYLE
+from loom_theme import STYLE, navigation
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKS = ROOT / "assets/packs"
-OUTPUT = ROOT / "MC-Loom-offline.html"
+PREVIEW = ROOT.parent / "preview"
+OUTPUT = PREVIEW / "MC-Loom-offline.html"
 
 
 def payload(path):
@@ -47,6 +48,7 @@ def inline_script(source):
 def build():
     page = (ROOT / "index.html").read_text(encoding="utf-8")
     page = re.sub(r"^\s*<script>window\.(?:JSZip|PIXI|THREE).*?</script>\n", "\n", page, flags=re.M)
+    page = page.replace(navigation("容器预览", "../preview/"), navigation("容器预览"), 1)
     archive = asset_archive()
     def replace(match):
         file = ROOT / match[1]
@@ -64,6 +66,7 @@ def build():
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'">""", 1)
     page = re.sub(r'(<select id="fallbackVersionSel">).*?(</select>)',
                   r'\1<option value="local" selected>本地原版 26.4</option>\2', page)
+    PREVIEW.mkdir(exist_ok=True)
     OUTPUT.write_text(page, encoding="utf-8")
     print(f"{OUTPUT.name}: {OUTPUT.stat().st_size:,} bytes")
 

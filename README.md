@@ -38,6 +38,11 @@ MC SGUI（仓库名 MC Loom）是一个面向《我的世界》Java 版资源包
 | 资源包检查 | 检查资源包结构、加载优先级、覆盖和合并情况 |
 | 资源文件预览 | 浏览包内路径，直接查看可预览的图片、音频和文本文件 |
 
+## 仓库结构
+
+- [preview/](preview/) 放十个可直接打开的成品页面。下载源码后，从 [容器预览](preview/MC-Loom-offline.html) 进入。
+- [source/](source/) 放网页源码、构建脚本、版本数据与构建所用的资源。[data/](source/data/) 提供版本配置，[tools/](source/tools/) 用于重建页面。直接使用成品时只需要 `preview/` 或 Releases 下载包。
+
 ## 注意事项
 
 - 导入标准 Java 版资源包 ZIP，包内应有 `pack.mcmeta` 和 `assets/`。如果 ZIP 里面还有另一个资源包 ZIP，请导入内层文件。

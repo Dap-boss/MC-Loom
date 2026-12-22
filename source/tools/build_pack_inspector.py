@@ -3,7 +3,7 @@ from base64 import b64encode
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 import re
-from build_offline import ROOT, inline_script
+from build_offline import PREVIEW, ROOT, inline_script
 from loom_theme import theme_page
 
 source = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -56,6 +56,7 @@ page = """<!doctype html>
     </div>
 </section>
 """ + panels + "</main>" + inline_script(zip_script) + inline_script(payload) + inline_script(app) + inline_script((ROOT / "assets/loom-stack-inspector.js").read_text(encoding="utf-8-sig")) + "</body></html>"
-out = ROOT / "资源包检查.html"
+PREVIEW.mkdir(exist_ok=True)
+out = PREVIEW / "资源包检查.html"
 out.write_text(theme_page(page, "资源包检查"), encoding="utf-8")
 print(f"{out.stat().st_size:,} bytes")

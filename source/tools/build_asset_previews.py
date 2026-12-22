@@ -1,5 +1,5 @@
 from base64 import b64encode
-from build_offline import ROOT, inline_script
+from build_offline import PREVIEW, ROOT, inline_script
 from loom_theme import theme_page
 
 template = (ROOT / "tools/asset-preview-template.html").read_text(encoding="utf-8-sig")
@@ -69,4 +69,5 @@ body[data-mode="sounds"] #media { display:block; }
         page = template.replace("__MODE__", mode).replace("__TITLE__", title)
         script = vanilla_script(mode) + app
     page = page.replace("<!-- LIBRARY -->", library).replace("<!-- APP -->", script)
-    (ROOT / (title + ".html")).write_text(theme_page(page, title), encoding="utf-8")
+    PREVIEW.mkdir(exist_ok=True)
+    (PREVIEW / (title + ".html")).write_text(theme_page(page, title), encoding="utf-8")

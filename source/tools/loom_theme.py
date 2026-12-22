@@ -18,9 +18,9 @@ PAGES = {
 }
 
 
-def navigation(title):
+def navigation(title, prefix=""):
     links = ''.join(
-        f'<a href="{path}"' + (' aria-current="page"' if name == title else '') + f'>{name}</a>'
+        f'<a href="{prefix}{path}"' + (' aria-current="page"' if name == title else '') + f'>{name}</a>'
         for name, path in PAGES.items()
     )
     return '<nav class="loom-nav" aria-label="MC Loom 工具导航">' + links + '</nav>'

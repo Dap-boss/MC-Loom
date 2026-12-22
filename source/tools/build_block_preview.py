@@ -6,7 +6,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 import json
 import re
-from build_offline import ROOT, asset_archive, inline_script
+from build_offline import PREVIEW, ROOT, asset_archive, inline_script
 from loom_theme import theme_page
 
 parser = ArgumentParser()
@@ -34,7 +34,8 @@ template = (ROOT / "tools/block-preview-template.html").read_text(encoding="utf-
 scripts = "".join(inline_script((ROOT / "assets/libs" / name).read_text(encoding="utf-8-sig"))
                   for name in ("jszip.min.js", "pixi.min.js", "three.min.js", "material-model-preview.js"))
 payload = inline_script('window.blockPreviewZip="' + b64encode(buffer.getvalue()).decode("ascii") + '";')
-output = ROOT / "方块预览.html"
+PREVIEW.mkdir(exist_ok=True)
+output = PREVIEW / "方块预览.html"
 page = template.replace("<!-- BLOCK_PREVIEW_DEPS -->", scripts + payload)
 output.write_text(theme_page(page, "方块预览"), encoding="utf-8")
 print(f"{output.name}: {output.stat().st_size:,} bytes")

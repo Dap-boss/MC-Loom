@@ -4,3 +4,10 @@ tmp_decomp/
 __pycache__/
 *.pyc
 *.class
+mc_1.21.11_gui_coordinates.md
+vanilla_1.21.11_offline.js
+/%s
+*.jar
+vanilla_1.21.11_full.zip
+check_missing_textures.py
+extract_vanilla_from_jar.py
