@@ -1,0 +1,6 @@
+cache/
+tmp/
+tmp_decomp/
+__pycache__/
+*.pyc
+*.class

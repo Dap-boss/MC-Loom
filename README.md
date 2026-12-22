@@ -1,6 +1,8 @@
 # MC SGUI
 
-[打开在线预览](https://rust888.helioho.st/mcloom/MC-Loom-offline.html)
+## [直接打开 MC SGUI 在线预览 ↗](https://rust888.helioho.st/mcloom/MC-Loom-offline.html)
+
+在浏览器打开即可使用，可导入资源包，也可直接查看原版。
 
 MC SGUI（仓库名 MC Loom）是一个面向《我的世界》Java 版资源包作者和玩家的浏览器预览工具。它可以用原版资源或导入的资源包预览容器界面、物品、方块、实体、字体和声音，也可以检查多个资源包叠加后的覆盖关系。
 
