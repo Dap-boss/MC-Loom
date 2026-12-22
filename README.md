@@ -4,6 +4,8 @@
 
 在浏览器打开即可使用，可导入资源包，也可直接查看原版。
 
+源码公开，默认仅限非商业使用。商用请先[联系维护者申请授权](#许可与声明)。
+
 MC SGUI（仓库名 MC Loom）是一个面向《我的世界》Java 版资源包作者和玩家的浏览器预览工具。它可以用原版资源或导入的资源包预览容器界面、物品、方块、实体、字体和声音，也可以检查多个资源包叠加后的覆盖关系。
 
 > 本项目是 Minecraft 社区工具，与 Mojang 或 Microsoft 无隶属关系，也未获其认可。
@@ -57,4 +59,8 @@ MC SGUI（仓库名 MC Loom）是一个面向《我的世界》Java 版资源包
 
 ## 许可与声明
 
-项目自有代码的许可见 [LICENSE](LICENSE)。Minecraft 的名称、商标和原版资源，以及示例资源包和第三方库，适用各自权利方的条款。参见 [Minecraft 粉丝与创作者使用指南](https://www.minecraft.net/zh-hans/usage-guidelines)。
+本仓库当前版本中，维护者有权授权的项目自有代码采用 [PolyForm Noncommercial License 1.0.0](LICENSE)。可按该许可作非商业使用、修改和分享。
+
+商业用途请事先取得维护者 [Dap-boss](https://github.com/Dap-boss) 的书面授权。申请可通过 [GitHub Issues](https://github.com/Dap-boss/MC-Loom/issues/new?title=Commercial%20license%20request) 提交，简要说明用途和拟使用的版本。
+
+此前按 [Unlicense](https://unlicense.org/) 发布的版本（含 `preview-1`）继续适用原许可。Minecraft 的名称、商标和原版资源，以及示例资源包、第三方库，适用各自权利方的条款。参见 [Minecraft 粉丝与创作者使用指南](https://www.minecraft.net/zh-hans/usage-guidelines)。
